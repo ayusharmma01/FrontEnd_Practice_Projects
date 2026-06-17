@@ -1,0 +1,1470 @@
+"use client"
+
+import React, { useState, useRef, useEffect } from "react"
+import { motion, AnimatePresence } from "framer-motion"
+import { Proza_Libre } from "next/font/google"
+import { FiFileText, FiUpload, FiX, FiPlus, FiCheck, FiAlertCircle, FiUser, FiBook, FiTag, FiEye, FiSend, FiChevronRight, FiExternalLink, FiArrowRight, FiHome, FiMaximize2 } from "react-icons/fi"
+
+const prozaLibre = Proza_Libre({
+  subsets: ["latin"],
+  weight: ["400", "500", "600", "700", "800"],
+})
+
+// Custom Components
+const Button = ({ children, className = "", disabled = false, variant = "primary", size = "md", ...props }) => {
+  const baseClasses =
+    "font-medium rounded-xl transition-all duration-300 inline-flex items-center justify-center focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-offset-[#1a1918] relative overflow-hidden cursor-pointer"
+
+  const variants = {
+    primary:
+      "bg-gradient-to-r from-[#eb5e28] to-[#d54d1f] hover:from-[#d54d1f] hover:to-[#c44419] text-[#fffcf2] focus:ring-[#eb5e28] shadow-2xl hover:shadow-[#eb5e28]/25",
+    secondary:
+      "bg-gradient-to-r from-[#403d39] to-[#4a4641] hover:from-[#4a4641] hover:to-[#524f4a] text-[#fffcf2] focus:ring-[#403d39] shadow-xl",
+    outline:
+      "border-2 border-[#ccc5b9] text-[#ccc5b9] hover:bg-[#ccc5b9] hover:text-[#1a1918] focus:ring-[#ccc5b9] backdrop-blur-sm",
+    ghost: "text-[#ccc5b9] hover:bg-[#403d39]/50 focus:ring-[#403d39] backdrop-blur-sm",
+  }
+
+  const sizes = {
+    sm: "px-4 py-2 text-sm gap-2",
+    md: "px-6 py-3 text-base gap-2",
+    lg: "px-8 py-4 text-lg gap-3",
+  }
+
+  return (
+    <motion.button
+      whileHover={{ scale: disabled ? 1 : 1.02 }}
+      whileTap={{ scale: disabled ? 1 : 0.98 }}
+      className={`${baseClasses} ${variants[variant]} ${sizes[size]} ${disabled ? "opacity-50 cursor-not-allowed" : ""} ${className}`}
+      disabled={disabled}
+      {...props}
+    >
+      <motion.div
+        className="absolute inset-0 bg-gradient-to-r from-white/0 via-white/10 to-white/0"
+        initial={{ x: "-100%" }}
+        whileHover={{ x: "100%" }}
+        transition={{ duration: 0.6 }}
+      />
+      <span className="relative z-10 inline-flex items-center gap-2">{children}</span>
+    </motion.button>
+  )
+}
+
+const Input = ({ className = "", error = false, ...props }) => (
+  <motion.input
+    whileFocus={{ scale: 1.01 }}
+    className={`w-full px-4 py-3 bg-[#2a2826]/80 backdrop-blur-sm border-2 ${error ? "border-[#eb5e28]" : "border-[#403d39]"} rounded-xl text-[#fffcf2] placeholder-[#ccc5b9]/70 focus:outline-none focus:border-[#eb5e28] focus:shadow-lg focus:shadow-[#eb5e28]/20 transition-all duration-300 ${className}`}
+    {...props}
+  />
+)
+
+const Textarea = ({ className = "", error = false, ...props }) => (
+  <motion.textarea
+    whileFocus={{ scale: 1.01 }}
+    className={`w-full px-4 py-3 bg-[#2a2826]/80 backdrop-blur-sm border-2 ${error ? "border-[#eb5e28]" : "border-[#403d39]"} rounded-xl text-[#fffcf2] placeholder-[#ccc5b9]/70 focus:outline-none focus:border-[#eb5e28] focus:shadow-lg focus:shadow-[#eb5e28]/20 transition-all duration-300 resize-none ${className}`}
+    {...props}
+  />
+)
+
+const Card = ({ children, className = "" }) => (
+  <motion.div
+    initial={{ opacity: 0, y: 20 }}
+    animate={{ opacity: 1, y: 0 }}
+    className={`bg-gradient-to-br from-[#403d39]/90 to-[#2a2826]/90 backdrop-blur-xl rounded-2xl shadow-2xl border border-[#403d39]/50 ${className}`}
+  >
+    {children}
+  </motion.div>
+)
+
+const Badge = ({ children, onRemove, className = "" }) => (
+  <motion.span
+    initial={{ scale: 0 }}
+    animate={{ scale: 1 }}
+    exit={{ scale: 0 }}
+    className={`inline-flex items-center px-3 py-1 rounded-full text-sm bg-gradient-to-r from-[#eb5e28] to-[#d54d1f] text-[#fffcf2] shadow-lg ${className}`}
+  >
+    {children}
+    {onRemove && (
+      <motion.button whileHover={{ scale: 1.2 }} whileTap={{ scale: 0.9 }} className="cursor-pointer">
+        <FiX className="ml-2 w-3 h-3 cursor-pointer hover:text-[#ccc5b9]" onClick={onRemove} />
+      </motion.button>
+    )}
+  </motion.span>
+)
+
+const Progress = ({ value, className = "" }) => (
+  <div className={`w-full bg-[#2a2826] rounded-full h-3 overflow-hidden ${className}`}>
+    <motion.div
+      className="bg-gradient-to-r from-[#eb5e28] via-[#f06d35] to-[#d54d1f] h-3 rounded-full shadow-lg"
+      initial={{ width: 0 }}
+      animate={{ width: `${value}%` }}
+      transition={{ duration: 0.8, ease: "easeOut" }}
+    />
+  </div>
+)
+
+// Custom Circular Loader Component
+const CircularLoader = () => (
+  <div className="relative w-32 h-32">
+    {/* Outer ring */}
+    <motion.div className="absolute inset-0 border-4 border-[#403d39]/30 rounded-full" />
+
+    {/* Main rotating ring */}
+    <motion.div
+      className="absolute inset-0 border-4 border-transparent border-t-[#eb5e28] border-r-[#eb5e28] rounded-full"
+      animate={{ rotate: 360 }}
+      transition={{ duration: 1.5, repeat: Number.POSITIVE_INFINITY, ease: "linear" }}
+    />
+
+    {/* Inner rotating ring */}
+    <motion.div
+      className="absolute inset-4 border-2 border-transparent border-b-[#d54d1f] border-l-[#d54d1f] rounded-full"
+      animate={{ rotate: -360 }}
+      transition={{ duration: 2, repeat: Number.POSITIVE_INFINITY, ease: "linear" }}
+    />
+
+    {/* Orbiting dots */}
+    <motion.div
+      className="absolute inset-2"
+      animate={{ rotate: 360 }}
+      transition={{ duration: 3, repeat: Number.POSITIVE_INFINITY, ease: "linear" }}
+    >
+      <div className="relative w-full h-full">
+        <div className="absolute top-0 left-1/2 transform -translate-x-1/2 w-2 h-2 bg-[#eb5e28] rounded-full" />
+        <div className="absolute bottom-0 left-1/2 transform -translate-x-1/2 w-2 h-2 bg-[#d54d1f] rounded-full" />
+        <div className="absolute left-0 top-1/2 transform -translate-y-1/2 w-2 h-2 bg-[#f06d35] rounded-full" />
+        <div className="absolute right-0 top-1/2 transform -translate-y-1/2 w-2 h-2 bg-[#c44419] rounded-full" />
+      </div>
+    </motion.div>
+  </div>
+)
+
+// PDF Viewer Component
+const PDFViewer = ({ file, onClose }) => {
+  useEffect(() => {
+    document.body.style.overflow = "hidden"
+    return () => {
+      document.body.style.overflow = "unset"
+    }
+  }, [])
+
+  return (
+    <motion.div
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0 }}
+      className="fixed inset-0 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 z-50"
+    >
+      <motion.div
+        initial={{ scale: 0.8, opacity: 0 }}
+        animate={{ scale: 1, opacity: 1 }}
+        exit={{ scale: 0.8, opacity: 0 }}
+        className="bg-[#1a1918] rounded-2xl max-w-4xl w-full h-[90vh] flex flex-col overflow-hidden shadow-2xl"
+      >
+        <div className="flex items-center justify-between p-4 border-b border-[#403d39]">
+          <h3 className="text-lg font-semibold text-[#fffcf2]">PDF Preview</h3>
+          <Button variant="ghost" size="sm" onClick={onClose}>
+            <FiX className="w-5 h-5" />
+          </Button>
+        </div>
+        <div className="flex-1 p-4">
+          <iframe src={URL.createObjectURL(file)} className="w-full h-full rounded-xl" title="PDF Preview" />
+        </div>
+      </motion.div>
+    </motion.div>
+  )
+}
+
+// Main App Component
+export default function AcademicSubmissionApp() {
+  const [currentPage, setCurrentPage] = useState("landing")
+  const [formData, setFormData] = useState({
+    title: "",
+    authors: [{ id: "1", name: "", email: "", affiliation: "", orcid: "" }],
+    abstract: "",
+    keywords: [],
+    file: null,
+  })
+  const [errors, setErrors] = useState({})
+  const [currentSection, setCurrentSection] = useState(0)
+  const [keywordInput, setKeywordInput] = useState("")
+  const [showPreview, setShowPreview] = useState(false)
+  const [showPDFViewer, setShowPDFViewer] = useState(false)
+  const [completedSections, setCompletedSections] = useState(new Set())
+  const fileInputRef = useRef(null)
+
+  const SECTIONS = [
+    { id: "title", label: "Title & Authors", icon: FiUser },
+    { id: "abstract", label: "Abstract", icon: FiBook },
+    { id: "keywords", label: "Keywords", icon: FiTag },
+    { id: "upload", label: "File Upload", icon: FiUpload },
+  ]
+
+  // Prevent background scroll when modals are open
+  useEffect(() => {
+    if (showPreview || showPDFViewer) {
+      document.body.style.overflow = "hidden"
+    } else {
+      document.body.style.overflow = "unset"
+    }
+
+    return () => {
+      document.body.style.overflow = "unset"
+    }
+  }, [showPreview, showPDFViewer])
+
+  // Validation functions
+  const validateTitle = (title) => {
+    if (!title.trim()) return "Title is required"
+    if (title.length < 10) return "Title must be at least 10 characters"
+    if (title.length > 200) return "Title must be less than 200 characters"
+    return undefined
+  }
+
+  const validateAuthors = (authors) => {
+    if (authors.length === 0) return "At least one author is required"
+    for (const author of authors) {
+      if (!author.name.trim()) return "All authors must have a name"
+      if (!author.email.trim()) return "All authors must have an email"
+      if (author.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(author.email)) {
+        return "Invalid email format"
+      }
+      if (author.orcid && !/^\d{4}-\d{4}-\d{4}-\d{3}[\dX]$/.test(author.orcid)) {
+        return "Invalid ORCID format (0000-0000-0000-0000)"
+      }
+    }
+    return undefined
+  }
+
+  const validateAbstract = (abstract) => {
+    if (!abstract.trim()) return "Abstract is required"
+    if (abstract.length < 100) return "Abstract must be at least 100 characters"
+    if (abstract.length > 2000) return "Abstract must be less than 2000 characters"
+    return undefined
+  }
+
+  const validateKeywords = (keywords) => {
+    if (keywords.length < 3) return "At least 3 keywords are required"
+    if (keywords.length > 10) return "Maximum 10 keywords allowed"
+    return undefined
+  }
+
+  const validateFile = (file) => {
+    if (!file) return "PDF file is required"
+    if (file.type !== "application/pdf") return "Only PDF files are allowed"
+    if (file.size > 10 * 1024 * 1024) return "File size must be less than 10MB"
+    return undefined
+  }
+
+  // Validation
+  useEffect(() => {
+    const newErrors = {}
+    if (formData.title) newErrors.title = validateTitle(formData.title)
+    if (formData.authors.some((a) => a.name || a.email)) newErrors.authors = validateAuthors(formData.authors)
+    if (formData.abstract) newErrors.abstract = validateAbstract(formData.abstract)
+    if (formData.keywords.length > 0) newErrors.keywords = validateKeywords(formData.keywords)
+    if (formData.file) newErrors.file = validateFile(formData.file)
+
+    setErrors(newErrors)
+
+    const completed = new Set()
+    if (formData.title && !newErrors.title) completed.add(0)
+    if (formData.abstract && !newErrors.abstract) completed.add(1)
+    if (formData.keywords.length >= 3 && !newErrors.keywords) completed.add(2)
+    if (formData.file && !newErrors.file) completed.add(3)
+
+    setCompletedSections(completed)
+  }, [formData])
+
+  const progress = (completedSections.size / SECTIONS.length) * 100
+
+  // Authors
+  const addAuthor = () => {
+    const newAuthor = {
+      id: Date.now().toString(),
+      name: "",
+      email: "",
+      affiliation: "",
+      orcid: "",
+    }
+    setFormData((prev) => ({ ...prev, authors: [...prev.authors, newAuthor] }))
+  }
+
+  const removeAuthor = (id) => {
+    setFormData((prev) => ({ ...prev, authors: prev.authors.filter((author) => author.id !== id) }))
+  }
+
+  const updateAuthor = (id, field, value) => {
+    setFormData((prev) => ({
+      ...prev,
+      authors: prev.authors.map((author) => (author.id === id ? { ...author, [field]: value } : author)),
+    }))
+  }
+
+  // Keywords
+  const addKeyword = () => {
+    if (keywordInput.trim() && !formData.keywords.includes(keywordInput.trim())) {
+      setFormData((prev) => ({ ...prev, keywords: [...prev.keywords, keywordInput.trim()] }))
+      setKeywordInput("")
+    }
+  }
+
+  const removeKeyword = (keyword) => {
+    setFormData((prev) => ({ ...prev, keywords: prev.keywords.filter((k) => k !== keyword) }))
+  }
+
+  const handleKeywordKeyPress = (e) => {
+    if (e.key === "Enter") {
+      e.preventDefault()
+      addKeyword()
+    }
+  }
+
+  // File upload
+  const handleFileUpload = (e) => {
+    const file = e.target.files?.[0]
+    if (file) {
+      setFormData((prev) => ({ ...prev, file }))
+    }
+  }
+
+  const removeFile = () => {
+    setFormData((prev) => ({ ...prev, file: null }))
+    if (fileInputRef.current) {
+      fileInputRef.current.value = ""
+    }
+  }
+
+  // Form submission
+  const handleSubmit = async () => {
+    setCurrentPage("loading")
+    await new Promise((resolve) => setTimeout(resolve, 3000))
+    setCurrentPage("success")
+  }
+
+  // Complete form reset function
+  const resetForm = () => {
+    setFormData({
+      title: "",
+      authors: [{ id: "1", name: "", email: "", affiliation: "", orcid: "" }],
+      abstract: "",
+      keywords: [],
+      file: null,
+    })
+    setErrors({})
+    setCurrentSection(0)
+    setKeywordInput("")
+    setShowPreview(false)
+    setShowPDFViewer(false)
+    setCompletedSections(new Set())
+    if (fileInputRef.current) {
+      fileInputRef.current.value = ""
+    }
+    setCurrentPage("form")
+  }
+
+  // Navigate to home and reset everything
+  const goToHome = () => {
+    resetForm()
+    setCurrentPage("landing")
+  }
+
+  const canSubmit = completedSections.size === SECTIONS.length && Object.keys(errors).every((key) => !errors[key])
+
+  // Landing Page
+  if (currentPage === "landing") {
+    return (
+      <div className={`min-h-screen bg-[#1a1918] ${prozaLibre.className} relative overflow-hidden custom-scrollbar`}>
+        <style jsx global>{`
+          .custom-scrollbar::-webkit-scrollbar {
+            width: 8px;
+          }
+          .custom-scrollbar::-webkit-scrollbar-track {
+            background: #1a1918;
+          }
+          .custom-scrollbar::-webkit-scrollbar-thumb {
+            background: linear-gradient(to bottom, #eb5e28, #d54d1f);
+            border-radius: 4px;
+          }
+          .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+            background: linear-gradient(to bottom, #d54d1f, #c44419);
+          }
+        `}</style>
+
+        {/* Header */}
+        <motion.header
+          initial={{ y: -100 }}
+          animate={{ y: 0 }}
+          className="absolute top-0 left-0 right-0 z-20 bg-gradient-to-r from-[#403d39]/20 to-[#2a2826]/20 backdrop-blur-xl border-b border-[#403d39]/30"
+        >
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 py-4">
+            <div className="flex items-center space-x-3">
+              <motion.div
+                className="w-12 h-12 bg-gradient-to-br from-[#eb5e28] to-[#d54d1f] rounded-xl flex items-center justify-center shadow-lg cursor-pointer"
+                whileHover={{
+                  background: "linear-gradient(to bottom right, #d54d1f, #eb5e28)",
+                }}
+                whileTap={{ scale: 0.95 }}
+                onClick={goToHome}
+              >
+                <motion.div
+                  whileHover={{
+                    color: "#fffcf2",
+                    scale: 1.1,
+                  }}
+                  transition={{ duration: 0.2 }}
+                >
+                  <FiFileText className="w-7 h-7 text-[#fffcf2]" />
+                </motion.div>
+              </motion.div>
+              <motion.div
+                className="cursor-pointer"
+                onClick={goToHome}
+                whileHover={{ color: "#eb5e28" }}
+                transition={{ duration: 0.2 }}
+              >
+                <h1 className="text-xl font-bold text-[#fffcf2] hover:text-[#eb5e28] transition-colors duration-200">
+                  Academic Submission Portal
+                </h1>
+              </motion.div>
+            </div>
+          </div>
+        </motion.header>
+
+        <div className="absolute inset-0">
+          <motion.div
+            className="absolute top-20 left-10 w-32 h-32 bg-gradient-to-br from-[#eb5e28]/20 to-[#d54d1f]/20 rounded-full blur-3xl"
+            animate={{
+              scale: [1, 1.2, 1],
+              opacity: [0.3, 0.6, 0.3],
+            }}
+            transition={{ duration: 4, repeat: Number.POSITIVE_INFINITY }}
+          />
+          <motion.div
+            className="absolute bottom-20 right-10 w-48 h-48 bg-gradient-to-br from-[#eb5e28]/10 to-[#d54d1f]/10 rounded-full blur-3xl"
+            animate={{
+              scale: [1.2, 1, 1.2],
+              opacity: [0.2, 0.4, 0.2],
+            }}
+            transition={{ duration: 6, repeat: Number.POSITIVE_INFINITY, delay: 2 }}
+          />
+          <motion.div
+            className="absolute top-1/2 left-1/4 w-24 h-24 bg-gradient-to-br from-[#ccc5b9]/10 to-[#fffcf2]/10 rounded-full blur-2xl"
+            animate={{
+              y: [-20, 20, -20],
+              x: [-10, 10, -10],
+            }}
+            transition={{ duration: 8, repeat: Number.POSITIVE_INFINITY }}
+          />
+        </div>
+
+        {/* Background Image */}
+        <div
+          className="absolute inset-0 bg-cover bg-center bg-no-repeat"
+          style={{
+            backgroundImage: `url('https://images.unsplash.com/photo-1481627834876-b7833e8f5570?ixlib=rb-4.0.3&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D&auto=format&fit=crop&w=2070&q=80')`,
+          }}
+        >
+          <div className="absolute inset-0 bg-gradient-to-br from-[#1a1918]/95 via-[#1a1918]/85 to-[#2a2826]/90" />
+        </div>
+
+        {/* Content */}
+        <div className="relative z-10 min-h-screen flex items-center justify-center px-4">
+          <motion.div
+            initial={{ opacity: 0, y: 50 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 1, ease: "easeOut" }}
+            className="text-center max-w-5xl mx-auto"
+          >
+            <motion.h1
+              initial={{ opacity: 0, y: 30 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 1, delay: 0.2 }}
+              className="text-6xl md:text-8xl font-bold text-[#fffcf2] mb-8 leading-tight"
+            >
+              Submit Your
+              <motion.span
+                className="block bg-gradient-to-r from-[#eb5e28] via-[#f06d35] to-[#d54d1f] bg-clip-text text-transparent"
+                animate={{
+                  backgroundPosition: ["0% 50%", "100% 50%", "0% 50%"],
+                }}
+                transition={{ duration: 3, repeat: Number.POSITIVE_INFINITY }}
+              >
+                Research Paper
+              </motion.span>
+            </motion.h1>
+            <motion.p
+              initial={{ opacity: 0, y: 30 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 1, delay: 0.4 }}
+              className="text-xl md:text-2xl text-[#ccc5b9] mb-12 leading-relaxed max-w-3xl mx-auto"
+            >
+              Join thousands of researchers worldwide. Share your groundbreaking discoveries with the global academic
+              community through our advanced submission platform.
+            </motion.p>
+            <motion.div
+              initial={{ opacity: 0, y: 30 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 1, delay: 0.6 }}
+              className="flex justify-center"
+            >
+              <Button
+                size="lg"
+                className="text-xl px-12 py-6 shadow-2xl hover:shadow-[#eb5e28]/30"
+                onClick={() => setCurrentPage("form")}
+              >
+                Start Submission
+                <motion.div animate={{ x: [0, 5, 0] }} transition={{ duration: 1.5, repeat: Number.POSITIVE_INFINITY }}>
+                  <FiArrowRight className="w-6 h-6" />
+                </motion.div>
+              </Button>
+            </motion.div>
+          </motion.div>
+        </div>
+
+        {/* Floating Particles */}
+        {[...Array(6)].map((_, i) => (
+          <motion.div
+            key={i}
+            className="absolute w-2 h-2 bg-gradient-to-r from-[#eb5e28] to-[#d54d1f] rounded-full"
+            style={{
+              left: `${Math.random() * 100}%`,
+              top: `${Math.random() * 100}%`,
+            }}
+            animate={{
+              y: [-20, -40, -20],
+              opacity: [0, 1, 0],
+            }}
+            transition={{
+              duration: 3 + Math.random() * 2,
+              repeat: Number.POSITIVE_INFINITY,
+              delay: Math.random() * 2,
+            }}
+          />
+        ))}
+      </div>
+    )
+  }
+
+  // Loading Page
+  if (currentPage === "loading") {
+    return (
+      <div
+        className={`min-h-screen bg-[#1a1918] ${prozaLibre.className} flex items-center justify-center custom-scrollbar`}
+      >
+        <style jsx global>{`
+          .custom-scrollbar::-webkit-scrollbar {
+            width: 8px;
+          }
+          .custom-scrollbar::-webkit-scrollbar-track {
+            background: #1a1918;
+          }
+          .custom-scrollbar::-webkit-scrollbar-thumb {
+            background: linear-gradient(to bottom, #eb5e28, #d54d1f);
+            border-radius: 4px;
+          }
+          .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+            background: linear-gradient(to bottom, #d54d1f, #c44419);
+          }
+        `}</style>
+        <motion.div
+          initial={{ opacity: 0, scale: 0.8 }}
+          animate={{ opacity: 1, scale: 1 }}
+          className="text-center flex flex-col items-center justify-center"
+        >
+          <CircularLoader />
+          <motion.h2
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.5 }}
+            className="text-3xl font-bold text-[#fffcf2] mb-4 mt-8"
+          >
+            Processing Your Submission
+          </motion.h2>
+          <motion.p
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.7 }}
+            className="text-[#ccc5b9] text-lg"
+          >
+            Please wait while we review and process your research paper...
+          </motion.p>
+        </motion.div>
+      </div>
+    )
+  }
+
+  // Success Page
+  if (currentPage === "success") {
+    return (
+      <div className={`min-h-screen bg-[#1a1918] ${prozaLibre.className} relative overflow-hidden custom-scrollbar`}>
+        <style jsx global>{`
+          .custom-scrollbar::-webkit-scrollbar {
+            width: 8px;
+          }
+          .custom-scrollbar::-webkit-scrollbar-track {
+            background: #1a1918;
+          }
+          .custom-scrollbar::-webkit-scrollbar-thumb {
+            background: linear-gradient(to bottom, #eb5e28, #d54d1f);
+            border-radius: 4px;
+          }
+          .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+            background: linear-gradient(to bottom, #d54d1f, #c44419);
+          }
+        `}</style>
+
+        <div className="absolute inset-0">
+          <motion.div
+            className="absolute top-20 left-10 w-40 h-40 bg-gradient-to-br from-[#eb5e28]/30 to-[#d54d1f]/30 rounded-full blur-3xl"
+            animate={{
+              scale: [1, 1.3, 1],
+              opacity: [0.4, 0.7, 0.4],
+            }}
+            transition={{ duration: 5, repeat: Number.POSITIVE_INFINITY }}
+          />
+          <motion.div
+            className="absolute bottom-20 right-10 w-56 h-56 bg-gradient-to-br from-[#eb5e28]/20 to-[#d54d1f]/20 rounded-full blur-3xl"
+            animate={{
+              scale: [1.3, 1, 1.3],
+              opacity: [0.3, 0.5, 0.3],
+            }}
+            transition={{ duration: 7, repeat: Number.POSITIVE_INFINITY, delay: 2 }}
+          />
+          <motion.div
+            className="absolute top-1/3 right-1/4 w-32 h-32 bg-gradient-to-br from-[#ccc5b9]/20 to-[#fffcf2]/20 rounded-full blur-2xl"
+            animate={{
+              y: [-30, 30, -30],
+              x: [-15, 15, -15],
+            }}
+            transition={{ duration: 10, repeat: Number.POSITIVE_INFINITY }}
+          />
+        </div>
+
+        {/* Background Image with Darker Overlay */}
+        <div
+          className="absolute inset-0 bg-cover bg-center bg-no-repeat"
+          style={{
+            backgroundImage: `url('https://images.unsplash.com/photo-1481627834876-b7833e8f5570?ixlib=rb-4.0.3&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D&auto=format&fit=crop&w=2070&q=80')`,
+          }}
+        >
+          <div className="absolute inset-0 bg-gradient-to-br from-[#1a1918]/95 via-[#1a1918]/85 to-[#2a2826]/90" />
+        </div>
+
+        {/* Success Content */}
+        <div className="relative z-10 min-h-screen flex items-center justify-center px-4">
+          <motion.div
+            initial={{ opacity: 0, scale: 0.8 }}
+            animate={{ opacity: 1, scale: 1 }}
+            transition={{ duration: 0.8, ease: "easeOut" }}
+            className="text-center max-w-4xl mx-auto"
+          >
+            <motion.div
+              initial={{ scale: 0, rotate: -180 }}
+              animate={{ scale: 1, rotate: 0 }}
+              transition={{ type: "spring", duration: 1, delay: 0.2 }}
+              className="w-32 h-32 bg-gradient-to-br from-[#eb5e28] to-[#d54d1f] rounded-full flex items-center justify-center mx-auto mb-8 shadow-2xl shadow-[#eb5e28]/30"
+            >
+              <motion.div initial={{ scale: 0 }} animate={{ scale: 1 }} transition={{ delay: 0.8, type: "spring" }}>
+                <FiCheck className="w-16 h-16 text-[#fffcf2]" />
+              </motion.div>
+            </motion.div>
+
+            <motion.h1
+              initial={{ opacity: 0, y: 30 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 0.4, duration: 0.8 }}
+              className="text-5xl md:text-7xl font-bold text-[#fffcf2] mb-6 leading-tight"
+            >
+              Submission
+              <motion.span
+                className="block bg-gradient-to-r from-[#eb5e28] via-[#f06d35] to-[#d54d1f] bg-clip-text text-transparent"
+                animate={{
+                  backgroundPosition: ["0% 50%", "100% 50%", "0% 50%"],
+                }}
+                transition={{ duration: 3, repeat: Number.POSITIVE_INFINITY }}
+              >
+                Successful!
+              </motion.span>
+            </motion.h1>
+
+            {/* Success Message */}
+            <motion.p
+              initial={{ opacity: 0, y: 30 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 0.6, duration: 0.8 }}
+              className="text-xl md:text-2xl text-[#ccc5b9] mb-12 leading-relaxed max-w-3xl mx-auto"
+            >
+              Your research paper has been successfully submitted for review. You will receive a confirmation email
+              shortly with your submission ID and next steps in the peer review process.
+            </motion.p>
+
+            {/* Action Buttons */}
+            <motion.div
+              initial={{ opacity: 0, y: 30 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 0.8, duration: 0.8 }}
+              className="flex flex-col sm:flex-row gap-4 justify-center items-center"
+            >
+              <Button onClick={goToHome} size="lg" className="px-8 py-4 text-lg shadow-2xl hover:shadow-[#eb5e28]/30">
+                <FiHome className="mr-2 w-5 h-5" />
+                Return to Home
+              </Button>
+              <Button
+                variant="outline"
+                onClick={resetForm}
+                size="lg"
+                className="px-8 py-4 text-lg bg-transparent border-2 border-[#ccc5b9] hover:bg-[#ccc5b9] hover:text-[#1a1918]"
+              >
+                Submit Another Paper
+              </Button>
+            </motion.div>
+
+            {/* Decorative Elements */}
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              transition={{ delay: 1, duration: 1 }}
+              className="mt-16 flex justify-center space-x-8"
+            >
+              {[...Array(5)].map((_, i) => (
+                <motion.div
+                  key={i}
+                  className="w-2 h-2 bg-gradient-to-r from-[#eb5e28] to-[#d54d1f] rounded-full"
+                  animate={{
+                    scale: [1, 1.5, 1],
+                    opacity: [0.5, 1, 0.5],
+                  }}
+                  transition={{
+                    duration: 2,
+                    repeat: Number.POSITIVE_INFINITY,
+                    delay: i * 0.2,
+                  }}
+                />
+              ))}
+            </motion.div>
+          </motion.div>
+        </div>
+
+        {/* Floating Success Particles */}
+        {[...Array(8)].map((_, i) => (
+          <motion.div
+            key={i}
+            className="absolute w-3 h-3 bg-gradient-to-r from-[#eb5e28] to-[#d54d1f] rounded-full"
+            style={{
+              left: `${Math.random() * 100}%`,
+              top: `${Math.random() * 100}%`,
+            }}
+            animate={{
+              y: [-30, -60, -30],
+              opacity: [0, 1, 0],
+              scale: [0.5, 1, 0.5],
+            }}
+            transition={{
+              duration: 4 + Math.random() * 2,
+              repeat: Number.POSITIVE_INFINITY,
+              delay: Math.random() * 3,
+            }}
+          />
+        ))}
+      </div>
+    )
+  }
+
+  // Main Form Page
+  return (
+    <div className={`min-h-screen bg-[#1a1918] ${prozaLibre.className} custom-scrollbar`}>
+      <style jsx global>{`
+        .custom-scrollbar::-webkit-scrollbar {
+          width: 8px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-track {
+          background: #1a1918;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb {
+          background: linear-gradient(to bottom, #eb5e28, #d54d1f);
+          border-radius: 4px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+          background: linear-gradient(to bottom, #d54d1f, #c44419);
+        }
+      `}</style>
+
+      {/* Header */}
+      <motion.header
+        initial={{ y: -100 }}
+        animate={{ y: 0 }}
+        className="bg-gradient-to-r from-[#403d39]/95 to-[#2a2826]/95 backdrop-blur-xl border-b border-[#403d39]/50 sticky top-0 z-40 shadow-2xl"
+      >
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-4">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center space-x-3">
+              <motion.div
+                className="w-12 h-12 bg-gradient-to-br from-[#eb5e28] to-[#d54d1f] rounded-xl flex items-center justify-center shadow-lg cursor-pointer"
+                whileHover={{
+                  background: "linear-gradient(to bottom right, #d54d1f, #eb5e28)",
+                }}
+                whileTap={{ scale: 0.95 }}
+                onClick={goToHome}
+              >
+                <motion.div
+                  whileHover={{
+                    color: "#fffcf2",
+                    scale: 1.1,
+                  }}
+                  transition={{ duration: 0.2 }}
+                >
+                  <FiFileText className="w-7 h-7 text-[#fffcf2]" />
+                </motion.div>
+              </motion.div>
+              <motion.div
+                className="cursor-pointer"
+                onClick={goToHome}
+                whileHover={{ color: "#eb5e28" }}
+                transition={{ duration: 0.2 }}
+              >
+                <h1 className="text-xl font-bold text-[#fffcf2] hover:text-[#eb5e28] transition-colors duration-200">
+                  Academic Submission Portal
+                </h1>
+              </motion.div>
+            </div>
+            <div className="flex items-center space-x-4">
+              <div className="text-right hidden sm:block">
+                <p className="text-sm font-medium text-[#fffcf2]">{Math.round(progress)}% Complete</p>
+                <Progress value={progress} className="w-40 h-3 mt-1" />
+              </div>
+            </div>
+          </div>
+        </div>
+      </motion.header>
+
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 py-8">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
+          {/* Sidebar */}
+          <div className="lg:col-span-4 xl:col-span-3">
+            <Card className="sticky top-28 shadow-2xl">
+              <div className="p-6">
+                <h2 className="text-xl font-bold text-[#fffcf2] mb-6 bg-gradient-to-r from-[#fffcf2] to-[#ccc5b9] bg-clip-text text-transparent">
+                  Progress Tracker
+                </h2>
+                <div className="space-y-4">
+                  <AnimatePresence>
+                    {SECTIONS.map((section, index) => {
+                      const Icon = section.icon
+                      const isCompleted = completedSections.has(index)
+                      const isCurrent = currentSection === index
+
+                      return (
+                        <motion.div
+                          key={section.id}
+                          initial={{ opacity: 0, x: -20 }}
+                          animate={{ opacity: 1, x: 0 }}
+                          transition={{ delay: index * 0.1 }}
+                          className={`flex items-center space-x-3 p-4 rounded-xl cursor-pointer transition-all duration-300 ${
+                            isCurrent
+                              ? "bg-gradient-to-r from-[#eb5e28] to-[#d54d1f] text-[#fffcf2] shadow-xl shadow-[#eb5e28]/25"
+                              : isCompleted
+                                ? "bg-gradient-to-r from-[#2a2826] to-[#403d39] text-[#fffcf2] hover:from-[#403d39] hover:to-[#4a4641]"
+                                : "text-[#ccc5b9] hover:bg-[#2a2826]/50"
+                          }`}
+                          onClick={() => setCurrentSection(index)}
+                          whileHover={{ scale: 1.02 }}
+                          whileTap={{ scale: 0.98 }}
+                        >
+                          <motion.div
+                            className={`w-10 h-10 rounded-full flex items-center justify-center ${
+                              isCurrent
+                                ? "bg-[#fffcf2] text-[#eb5e28]"
+                                : isCompleted
+                                  ? "bg-gradient-to-r from-[#eb5e28] to-[#d54d1f] text-[#fffcf2]"
+                                  : "bg-[#403d39]"
+                            }`}
+                            whileHover={{ rotate: 360 }}
+                            transition={{ duration: 0.5 }}
+                          >
+                            {isCompleted ? <FiCheck className="w-5 h-5" /> : <Icon className="w-5 h-5" />}
+                          </motion.div>
+                          <div className="flex-1">
+                            <p className="font-semibold text-sm">{section.label}</p>
+                          </div>
+                          {isCurrent && (
+                            <motion.div initial={{ scale: 0 }} animate={{ scale: 1 }} transition={{ type: "spring" }}>
+                              <FiChevronRight className="w-5 h-5" />
+                            </motion.div>
+                          )}
+                        </motion.div>
+                      )
+                    })}
+                  </AnimatePresence>
+                </div>
+
+                <div className="border-t border-[#2a2826] my-6" />
+
+                <Button className="w-full shadow-xl" disabled={!canSubmit} onClick={() => setShowPreview(true)}>
+                  <FiEye className="w-4 h-4 mr-2" />
+                  Preview & Submit
+                </Button>
+              </div>
+            </Card>
+          </div>
+
+          {/* Main Content */}
+          <div className="lg:col-span-8 xl:col-span-9">
+            <Card className="shadow-2xl">
+              <motion.div
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                className="border-b border-[#2a2826] p-6 bg-gradient-to-r from-[#2a2826]/50 to-[#403d39]/50"
+              >
+                <div className="flex items-center space-x-4">
+                  <motion.div
+                    className="w-12 h-12 bg-gradient-to-br from-[#2a2826] to-[#403d39] rounded-xl flex items-center justify-center shadow-lg"
+                    whileHover={{ rotate: 360 }}
+                    transition={{ duration: 0.5 }}
+                  >
+                    {React.createElement(SECTIONS[currentSection].icon, { className: "w-6 h-6 text-[#eb5e28]" })}
+                  </motion.div>
+                  <div>
+                    <h2 className="text-2xl font-bold text-[#fffcf2]">{SECTIONS[currentSection].label}</h2>
+                    <p className="text-sm text-[#ccc5b9] mt-1">
+                      Step {currentSection + 1} of {SECTIONS.length}
+                    </p>
+                  </div>
+                </div>
+              </motion.div>
+
+              <div className="p-6 sm:p-8 custom-scrollbar">
+                <AnimatePresence mode="wait">
+                  {/* Title & Authors Section */}
+                  {currentSection === 0 && (
+                    <motion.div
+                      key="title-authors"
+                      initial={{ opacity: 0, x: 20 }}
+                      animate={{ opacity: 1, x: 0 }}
+                      exit={{ opacity: 0, x: -20 }}
+                      className="space-y-8"
+                    >
+                      {/* Title */}
+                      <div className="space-y-4">
+                        <label className="block text-lg font-bold text-[#fffcf2] bg-gradient-to-r from-[#fffcf2] to-[#ccc5b9] bg-clip-text text-transparent">
+                          Paper Title *
+                        </label>
+                        <Input
+                          value={formData.title}
+                          onChange={(e) => setFormData((prev) => ({ ...prev, title: e.target.value }))}
+                          placeholder="Enter your groundbreaking research title..."
+                          error={!!errors.title}
+                          className="text-lg py-4 font-medium"
+                        />
+                        <AnimatePresence>
+                          {errors.title && (
+                            <motion.div
+                              initial={{ opacity: 0, y: -10 }}
+                              animate={{ opacity: 1, y: 0 }}
+                              exit={{ opacity: 0, y: -10 }}
+                              className="flex items-center space-x-2 text-[#eb5e28] text-sm"
+                            >
+                              <FiAlertCircle className="w-4 h-4" />
+                              <span>{errors.title}</span>
+                            </motion.div>
+                          )}
+                        </AnimatePresence>
+                        <p className="text-xs text-[#ccc5b9]">{formData.title.length}/200 characters</p>
+                      </div>
+
+                      {/* Authors */}
+                      <div className="space-y-6">
+                        <div className="flex items-center justify-between">
+                          <label className="block text-lg font-bold text-[#fffcf2] bg-gradient-to-r from-[#fffcf2] to-[#ccc5b9] bg-clip-text text-transparent">
+                            Authors *
+                          </label>
+                          <Button variant="outline" size="sm" onClick={addAuthor}>
+                            <FiPlus className="w-4 h-4 mr-2" />
+                            Add Author
+                          </Button>
+                        </div>
+
+                        <div className="space-y-6">
+                          <AnimatePresence>
+                            {formData.authors.map((author, index) => (
+                              <motion.div
+                                key={author.id}
+                                initial={{ opacity: 0, y: 20 }}
+                                animate={{ opacity: 1, y: 0 }}
+                                exit={{ opacity: 0, y: -20 }}
+                                className="p-6 border border-[#2a2826] rounded-xl bg-gradient-to-br from-[#2a2826]/50 to-[#403d39]/30 backdrop-blur-sm"
+                              >
+                                <div className="flex items-center justify-between mb-6">
+                                  <h4 className="font-bold text-[#fffcf2] text-lg">Author {index + 1}</h4>
+                                  {formData.authors.length > 1 && (
+                                    <Button variant="ghost" size="sm" onClick={() => removeAuthor(author.id)}>
+                                      <FiX className="w-4 h-4 text-[#eb5e28]" />
+                                    </Button>
+                                  )}
+                                </div>
+
+                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
+                                  <div>
+                                    <label className="block text-sm font-semibold text-[#ccc5b9] mb-2">
+                                      Full Name *
+                                    </label>
+                                    <Input
+                                      value={author.name}
+                                      onChange={(e) => updateAuthor(author.id, "name", e.target.value)}
+                                      placeholder="Dr. Jane Smith"
+                                    />
+                                  </div>
+                                  <div>
+                                    <label className="block text-sm font-semibold text-[#ccc5b9] mb-2">Email *</label>
+                                    <Input
+                                      type="email"
+                                      value={author.email}
+                                      onChange={(e) => updateAuthor(author.id, "email", e.target.value)}
+                                      placeholder="jane.smith@university.edu"
+                                    />
+                                  </div>
+                                  <div>
+                                    <label className="block text-sm font-semibold text-[#ccc5b9] mb-2">
+                                      Affiliation
+                                    </label>
+                                    <Input
+                                      value={author.affiliation}
+                                      onChange={(e) => updateAuthor(author.id, "affiliation", e.target.value)}
+                                      placeholder="University of Science"
+                                    />
+                                  </div>
+                                  <div>
+                                    <label className="block text-sm font-semibold text-[#ccc5b9] mb-2">
+                                      ORCID (Optional)
+                                    </label>
+                                    <Input
+                                      value={author.orcid}
+                                      onChange={(e) => updateAuthor(author.id, "orcid", e.target.value)}
+                                      placeholder="0000-0000-0000-0000"
+                                    />
+                                  </div>
+                                </div>
+                              </motion.div>
+                            ))}
+                          </AnimatePresence>
+                        </div>
+
+                        <AnimatePresence>
+                          {errors.authors && (
+                            <motion.div
+                              initial={{ opacity: 0, y: -10 }}
+                              animate={{ opacity: 1, y: 0 }}
+                              exit={{ opacity: 0, y: -10 }}
+                              className="flex items-center space-x-2 text-[#eb5e28] text-sm"
+                            >
+                              <FiAlertCircle className="w-4 h-4" />
+                              <span>{errors.authors}</span>
+                            </motion.div>
+                          )}
+                        </AnimatePresence>
+                      </div>
+                    </motion.div>
+                  )}
+
+                  {/* Abstract Section */}
+                  {currentSection === 1 && (
+                    <motion.div
+                      key="abstract"
+                      initial={{ opacity: 0, x: 20 }}
+                      animate={{ opacity: 1, x: 0 }}
+                      exit={{ opacity: 0, x: -20 }}
+                      className="space-y-6"
+                    >
+                      <label className="block text-lg font-bold text-[#fffcf2] bg-gradient-to-r from-[#fffcf2] to-[#ccc5b9] bg-clip-text text-transparent">
+                        Abstract *
+                      </label>
+                      <Textarea
+                        value={formData.abstract}
+                        onChange={(e) => setFormData((prev) => ({ ...prev, abstract: e.target.value }))}
+                        placeholder="Provide a comprehensive abstract of your research paper. Include the purpose, methodology, key findings, and conclusions that will captivate the academic community..."
+                        rows={15}
+                        error={!!errors.abstract}
+                        className="text-base leading-relaxed"
+                      />
+                      <AnimatePresence>
+                        {errors.abstract && (
+                          <motion.div
+                            initial={{ opacity: 0, y: -10 }}
+                            animate={{ opacity: 1, y: 0 }}
+                            exit={{ opacity: 0, y: -10 }}
+                            className="flex items-center space-x-2 text-[#eb5e28] text-sm"
+                          >
+                            <FiAlertCircle className="w-4 h-4" />
+                            <span>{errors.abstract}</span>
+                          </motion.div>
+                        )}
+                      </AnimatePresence>
+                      <div className="flex justify-between text-sm text-[#ccc5b9]">
+                        <span>Minimum 100 characters required</span>
+                        <span className="font-medium">{formData.abstract.length}/2000 characters</span>
+                      </div>
+                    </motion.div>
+                  )}
+
+                  {/* Keywords Section */}
+                  {currentSection === 2 && (
+                    <motion.div
+                      key="keywords"
+                      initial={{ opacity: 0, x: 20 }}
+                      animate={{ opacity: 1, x: 0 }}
+                      exit={{ opacity: 0, x: -20 }}
+                      className="space-y-6"
+                    >
+                      <label className="block text-lg font-bold text-[#fffcf2] bg-gradient-to-r from-[#fffcf2] to-[#ccc5b9] bg-clip-text text-transparent">
+                        Keywords * (3-10 keywords)
+                      </label>
+
+                      <div className="flex space-x-3">
+                        <Input
+                          value={keywordInput}
+                          onChange={(e) => setKeywordInput(e.target.value)}
+                          onKeyPress={handleKeywordKeyPress}
+                          placeholder="Enter a keyword and press Enter"
+                          className="flex-1"
+                        />
+                        <Button
+                          onClick={addKeyword}
+                          disabled={!keywordInput.trim() || formData.keywords.includes(keywordInput.trim())}
+                          className="px-6"
+                        >
+                          <FiPlus className="w-5 h-5" />
+                        </Button>
+                      </div>
+
+                      <AnimatePresence>
+                        {formData.keywords.length > 0 && (
+                          <motion.div
+                            initial={{ opacity: 0, y: 20 }}
+                            animate={{ opacity: 1, y: 0 }}
+                            className="space-y-4"
+                          >
+                            <p className="text-sm font-semibold text-[#ccc5b9]">Added keywords:</p>
+                            <div className="flex flex-wrap gap-3">
+                              <AnimatePresence>
+                                {formData.keywords.map((keyword) => (
+                                  <Badge key={keyword} onRemove={() => removeKeyword(keyword)}>
+                                    {keyword}
+                                  </Badge>
+                                ))}
+                              </AnimatePresence>
+                            </div>
+                          </motion.div>
+                        )}
+                      </AnimatePresence>
+
+                      <AnimatePresence>
+                        {errors.keywords && (
+                          <motion.div
+                            initial={{ opacity: 0, y: -10 }}
+                            animate={{ opacity: 1, y: 0 }}
+                            exit={{ opacity: 0, y: -10 }}
+                            className="flex items-center space-x-2 text-[#eb5e28] text-sm"
+                          >
+                            <FiAlertCircle className="w-4 h-4" />
+                            <span>{errors.keywords}</span>
+                          </motion.div>
+                        )}
+                      </AnimatePresence>
+
+                      <p className="text-sm text-[#ccc5b9] font-medium">{formData.keywords.length}/10 keywords added</p>
+                    </motion.div>
+                  )}
+
+                  {/* File Upload Section */}
+                  {currentSection === 3 && (
+                    <motion.div
+                      key="upload"
+                      initial={{ opacity: 0, x: 20 }}
+                      animate={{ opacity: 1, x: 0 }}
+                      exit={{ opacity: 0, x: -20 }}
+                      className="space-y-8"
+                    >
+                      <label className="block text-lg font-bold text-[#fffcf2] bg-gradient-to-r from-[#fffcf2] to-[#ccc5b9] bg-clip-text text-transparent">
+                        Upload PDF File *
+                      </label>
+
+                      <AnimatePresence mode="wait">
+                        {!formData.file ? (
+                          <motion.div
+                            key="upload-area"
+                            initial={{ opacity: 0, scale: 0.95 }}
+                            animate={{ opacity: 1, scale: 1 }}
+                            exit={{ opacity: 0, scale: 0.95 }}
+                            className="border-2 border-dashed border-[#ccc5b9]/50 rounded-2xl p-16 text-center hover:border-[#eb5e28] hover:bg-[#eb5e28]/5 transition-all duration-300 cursor-pointer group"
+                            onClick={() => fileInputRef.current?.click()}
+                            whileHover={{ scale: 1.02 }}
+                          >
+                            <motion.div
+                              animate={{ y: [0, -10, 0] }}
+                              transition={{ duration: 2, repeat: Number.POSITIVE_INFINITY }}
+                            >
+                              <FiUpload className="w-16 h-16 text-[#ccc5b9] group-hover:text-[#eb5e28] mx-auto mb-6 transition-colors duration-300" />
+                            </motion.div>
+                            <p className="text-xl font-bold text-[#fffcf2] mb-3">Click to upload your PDF</p>
+                            <p className="text-[#ccc5b9] mb-6 text-lg">or drag and drop your file here</p>
+                            <p className="text-sm text-[#ccc5b9]">Maximum file size: 10MB</p>
+                            <input
+                              ref={fileInputRef}
+                              type="file"
+                              accept=".pdf"
+                              onChange={handleFileUpload}
+                              className="hidden"
+                            />
+                          </motion.div>
+                        ) : (
+                          <motion.div
+                            key="file-preview"
+                            initial={{ opacity: 0, scale: 0.95 }}
+                            animate={{ opacity: 1, scale: 1 }}
+                            className="border border-[#2a2826] rounded-2xl p-6 bg-gradient-to-br from-[#2a2826]/50 to-[#403d39]/30 backdrop-blur-sm"
+                          >
+                            <div className="flex items-center justify-between">
+                              <div className="flex items-center space-x-4">
+                                <div className="w-16 h-16 bg-gradient-to-br from-[#eb5e28] to-[#d54d1f] rounded-xl flex items-center justify-center shadow-xl">
+                                  <FiFileText className="w-8 h-8 text-[#fffcf2]" />
+                                </div>
+                                <div>
+                                  <p className="font-bold text-[#fffcf2] text-lg">{formData.file.name}</p>
+                                  <p className="text-sm text-[#ccc5b9]">
+                                    {(formData.file.size / (1024 * 1024)).toFixed(2)} MB
+                                  </p>
+                                </div>
+                              </div>
+                              <div className="flex items-center space-x-2">
+                                <Button
+                                  variant="outline"
+                                  size="sm"
+                                  onClick={() => setShowPDFViewer(true)}
+                                  className="px-4"
+                                >
+                                  <FiMaximize2 className="w-4 h-4 mr-2" />
+                                  View PDF
+                                </Button>
+                                <Button variant="ghost" size="sm" onClick={removeFile}>
+                                  <FiX className="w-5 h-5 text-[#eb5e28]" />
+                                </Button>
+                              </div>
+                            </div>
+                          </motion.div>
+                        )}
+                      </AnimatePresence>
+
+                      <AnimatePresence>
+                        {errors.file && (
+                          <motion.div
+                            initial={{ opacity: 0, y: -10 }}
+                            animate={{ opacity: 1, y: 0 }}
+                            exit={{ opacity: 0, y: -10 }}
+                            className="flex items-center space-x-2 text-[#eb5e28] text-sm"
+                          >
+                            <FiAlertCircle className="w-4 h-4" />
+                            <span>{errors.file}</span>
+                          </motion.div>
+                        )}
+                      </AnimatePresence>
+
+                      <div className="bg-gradient-to-r from-[#2a2826]/50 to-[#403d39]/50 p-6 rounded-xl backdrop-blur-sm">
+                        <h4 className="font-bold text-[#fffcf2] mb-3 text-lg">File Requirements:</h4>
+                        <ul className="text-sm text-[#ccc5b9] space-y-2">
+                          <li className="flex items-center space-x-2">
+                            <div className="w-2 h-2 bg-[#eb5e28] rounded-full" />
+                            <span>PDF format only</span>
+                          </li>
+                          <li className="flex items-center space-x-2">
+                            <div className="w-2 h-2 bg-[#eb5e28] rounded-full" />
+                            <span>Maximum file size: 10MB</span>
+                          </li>
+                          <li className="flex items-center space-x-2">
+                            <div className="w-2 h-2 bg-[#eb5e28] rounded-full" />
+                            <span>Ensure all text is readable and properly formatted</span>
+                          </li>
+                          <li className="flex items-center space-x-2">
+                            <div className="w-2 h-2 bg-[#eb5e28] rounded-full" />
+                            <span>Include all figures, tables, and references</span>
+                          </li>
+                        </ul>
+                      </div>
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+
+                {/* Navigation */}
+                <motion.div
+                  initial={{ opacity: 0, y: 20 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  className="flex flex-col sm:flex-row justify-between pt-8 border-t border-[#2a2826] mt-12 space-y-4 sm:space-y-0"
+                >
+                  <Button
+                    variant="outline"
+                    onClick={() => setCurrentSection(Math.max(0, currentSection - 1))}
+                    disabled={currentSection === 0}
+                    className="px-8"
+                  >
+                    Previous
+                  </Button>
+
+                  {currentSection < SECTIONS.length - 1 ? (
+                    <Button
+                      onClick={() => setCurrentSection(Math.min(SECTIONS.length - 1, currentSection + 1))}
+                      className="px-8"
+                    >
+                      Next
+                      <motion.div
+                        animate={{ x: [0, 5, 0] }}
+                        transition={{ duration: 1.5, repeat: Number.POSITIVE_INFINITY }}
+                      >
+                        <FiChevronRight className="w-4 h-4 ml-2" />
+                      </motion.div>
+                    </Button>
+                  ) : (
+                    <Button onClick={() => setShowPreview(true)} disabled={!canSubmit} className="px-8">
+                      <FiEye className="w-4 h-4 mr-2" />
+                      Review & Submit
+                    </Button>
+                  )}
+                </motion.div>
+              </div>
+            </Card>
+          </div>
+        </div>
+      </div>
+
+      {/* Preview Modal */}
+      <AnimatePresence>
+        {showPreview && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 z-50"
+          >
+            <motion.div
+              initial={{ scale: 0.8, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              exit={{ scale: 0.8, opacity: 0 }}
+              className="bg-gradient-to-br from-[#403d39]/95 to-[#2a2826]/95 backdrop-blur-xl rounded-2xl max-w-5xl w-full max-h-[90vh] overflow-hidden shadow-2xl border border-[#403d39]/50"
+            >
+              <div className="p-6 border-b border-[#2a2826] bg-gradient-to-r from-[#2a2826]/50 to-[#403d39]/50">
+                <h2 className="text-2xl font-bold text-[#fffcf2] bg-gradient-to-r from-[#fffcf2] to-[#ccc5b9] bg-clip-text text-transparent">
+                  Submission Preview
+                </h2>
+              </div>
+
+              <div className="p-6 space-y-8 max-h-[60vh] overflow-y-auto custom-scrollbar">
+                {/* Title */}
+                <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }}>
+                  <h3 className="font-bold text-[#fffcf2] mb-3 text-lg">Title</h3>
+                  <p className="text-[#ccc5b9] text-xl leading-relaxed font-medium break-words">{formData.title}</p>
+                </motion.div>
+
+                {/* Authors */}
+                <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1 }}>
+                  <h3 className="font-bold text-[#fffcf2] mb-4 text-lg">Authors</h3>
+                  <div className="grid gap-4">
+                    {formData.authors.map((author, index) => (
+                      <motion.div
+                        key={author.id}
+                        initial={{ opacity: 0, x: -20 }}
+                        animate={{ opacity: 1, x: 0 }}
+                        transition={{ delay: index * 0.1 }}
+                        className="bg-gradient-to-r from-[#2a2826]/50 to-[#403d39]/30 p-4 rounded-xl backdrop-blur-sm"
+                      >
+                        <div className="flex flex-col lg:flex-row lg:items-start justify-between">
+                          <div className="flex-1 min-w-0">
+                            <p className="font-bold text-[#fffcf2] text-lg break-words">{author.name}</p>
+                            <p className="text-[#ccc5b9] text-sm break-words">{author.email}</p>
+                            {author.affiliation && (
+                              <p className="text-[#ccc5b9] text-sm break-words">{author.affiliation}</p>
+                            )}
+                          </div>
+                          {author.orcid && (
+                            <div className="flex items-center space-x-2 text-sm text-[#ccc5b9] mt-2 lg:mt-0">
+                              <FiExternalLink className="w-3 h-3" />
+                              <span className="break-words">ORCID: {author.orcid}</span>
+                            </div>
+                          )}
+                        </div>
+                      </motion.div>
+                    ))}
+                  </div>
+                </motion.div>
+
+                {/* Abstract */}
+                <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2 }}>
+                  <h3 className="font-bold text-[#fffcf2] mb-3 text-lg">Abstract</h3>
+                  <p className="text-[#ccc5b9] leading-relaxed text-base break-words whitespace-pre-wrap">
+                    {formData.abstract}
+                  </p>
+                </motion.div>
+
+                {/* Keywords */}
+                <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.3 }}>
+                  <h3 className="font-bold text-[#fffcf2] mb-3 text-lg">Keywords</h3>
+                  <div className="flex flex-wrap gap-3">
+                    <AnimatePresence>
+                      {formData.keywords.map((keyword, index) => (
+                        <motion.div
+                          key={keyword}
+                          initial={{ opacity: 0, scale: 0 }}
+                          animate={{ opacity: 1, scale: 1 }}
+                          transition={{ delay: index * 0.05 }}
+                        >
+                          <Badge>{keyword}</Badge>
+                        </motion.div>
+                      ))}
+                    </AnimatePresence>
+                  </div>
+                </motion.div>
+
+                {/* File */}
+                <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.4 }}>
+                  <h3 className="font-bold text-[#fffcf2] mb-3 text-lg">Uploaded File</h3>
+                  {formData.file && (
+                    <div className="flex items-center justify-between p-4 bg-gradient-to-r from-[#2a2826]/50 to-[#403d39]/30 rounded-xl backdrop-blur-sm">
+                      <div className="flex items-center space-x-4 min-w-0 flex-1">
+                        <FiFileText className="w-10 h-10 text-[#eb5e28] flex-shrink-0" />
+                        <div className="min-w-0 flex-1">
+                          <p className="font-bold text-[#fffcf2] break-words">{formData.file.name}</p>
+                          <p className="text-sm text-[#ccc5b9]">{(formData.file.size / (1024 * 1024)).toFixed(2)} MB</p>
+                        </div>
+                      </div>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setShowPDFViewer(true)}
+                        className="ml-4 flex-shrink-0"
+                      >
+                        <FiMaximize2 className="w-4 h-4 mr-2" />
+                        View PDF
+                      </Button>
+                    </div>
+                  )}
+                </motion.div>
+              </div>
+
+              <div className="flex flex-col sm:flex-row justify-end space-y-3 sm:space-y-0 sm:space-x-4 p-6 border-t border-[#2a2826] bg-gradient-to-r from-[#2a2826]/50 to-[#403d39]/50">
+                <Button variant="outline" onClick={() => setShowPreview(false)} className="px-8">
+                  Edit Submission
+                </Button>
+                <Button onClick={handleSubmit} className="px-8">
+                  <FiSend className="w-4 h-4 mr-2" />
+                  Submit Paper
+                </Button>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* PDF Viewer Modal */}
+      <AnimatePresence>
+        {showPDFViewer && formData.file && <PDFViewer file={formData.file} onClose={() => setShowPDFViewer(false)} />}
+      </AnimatePresence>
+    </div>
+  )
+}
